@@ -1,0 +1,86 @@
+% !TEX root = ../main.tex
+\chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ MÔ HÌNH}
+
+\section{Tự cài đặt các độ đo phân loại nhị phân}
+Module \texttt{metrics} tự cài đặt các độ đo đánh giá cho bài toán phân lớp nhị phân dựa trên phép so sánh logic trên Tensor PyTorch, không dùng \texttt{sklearn.metrics}. Với ngưỡng quyết định $t = 0.5$, xác suất đầu ra $\hat{y}_i \ge 0.5$ được quy về nhãn dương (\texttt{fire}, giá trị $1$) và $\hat{y}_i < 0.5$ được quy về nhãn âm (\texttt{nofire}, giá trị $0$).
+
+\subsection{Ma trận nhầm lẫn và năm độ đo đánh giá}
+Từ cặp vector nhãn thực tế $\mathbf{y}$ và nhãn dự đoán nhị phân $\hat{\mathbf{y}}_{\text{bin}}$, hàm \texttt{compute\_confusion\_matrix} đếm bốn đại lượng cơ bản của ma trận nhầm lẫn: True Positive ($TP$) là số ảnh \texttt{fire} được dự đoán đúng ($y_i = 1, \hat{y}_i = 1$); True Negative ($TN$) là số ảnh \texttt{nofire} được dự đoán đúng ($y_i = 0, \hat{y}_i = 0$); False Positive ($FP$) là số ảnh \texttt{nofire} bị báo nhầm thành \texttt{fire} ($y_i = 0, \hat{y}_i = 1$); và False Negative ($FN$) là số ảnh \texttt{fire} bị bỏ sót thành \texttt{nofire} ($y_i = 1, \hat{y}_i = 0$).
+
+Năm độ đo đánh giá được cài đặt trong các hàm riêng biệt (mẫu số bằng $0$ trả về $0.0$ để tránh lỗi chia cho $0$):
+\begin{align}
+\text{Accuracy (\%)} &= \frac{TP + TN}{TP + TN + FP + FN} \times 100 \\
+\text{Precision} &= \frac{TP}{TP + FP}, \qquad \text{Recall} = \frac{TP}{TP + FN} \\
+\text{F1-Score} &= \frac{2 \times \text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}, \qquad \text{Specificity} = \frac{TN}{TN + FP}
+\end{align}
+Về cách cài đặt, hàm nội bộ \texttt{\_to\_binary\_tensors} tách gradient, đưa nhãn thực tế và xác suất dự đoán về tensor 1D trên CPU rồi áp ngưỡng \texttt{threshold = 0.5} để sinh nhãn nhị phân $\{0, 1\}$. Hàm \texttt{compute\_confusion\_matrix} đếm trực tiếp \texttt{TP, TN, FP, FN} bằng phép toán logic \texttt{\&} kết hợp \texttt{torch.sum}. Khi đánh giá mô hình trên tập kiểm thử, chương trình chỉ cần gọi hàm tổng hợp \texttt{evaluate\_all\_metrics(y\_true, y\_prob, threshold=0.5)} để nhận lại toàn bộ ma trận nhầm lẫn cùng năm độ đo.
+
+\subsection{Kiểm thử đơn vị bộ độ đo}
+Kiểm thử trên cặp vector giả lập gồm 8 phần tử $\mathbf{y} = [1, 1, 1, 0, 0, 0, 1, 0]$ và $\hat{\mathbf{y}}_{\text{prob}} = [0.9, 0.6, 0.4, 0.8, 0.2, 0.1, 0.5, 0.3]$ cho kết quả khớp tuyệt đối với tính toán tay: $TP = 3$, $TN = 3$, $FP = 1$, $FN = 1$, $\text{Accuracy} = 75.00\%$, $\text{Precision} = 0.75$, $\text{Recall} = 0.75$, $\text{F1-Score} = 0.75$ và $\text{Specificity} = 0.75$.
+
+\section{So sánh hiệu năng giữa các hàm kích hoạt}
+Thực nghiệm này đối chiếu ba hàm kích hoạt tự cài đặt gồm \texttt{Sigmoid}, \texttt{Tanh} và \texttt{ReLU} khi ghép với phương pháp khởi tạo tương thích (\texttt{Xavier} cho \texttt{Sigmoid}, \texttt{Tanh} và \texttt{He} cho \texttt{ReLU}). Tất cả cấu hình cùng chạy 35 epoch với kích thước lô $64$, tốc độ học $0.015$, Momentum $0.85$ và điều chuẩn $L_2$ $10^{-4}$.
+
+\begin{table}[H]
+\centering
+\caption{So sánh hiệu năng của ba hàm kích hoạt tự cài đặt qua 35 epoch}
+\label{tab:activation_compare}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|L{3.1cm}|C{1.4cm}|C{2.0cm}|C{1.9cm}|C{1.7cm}|C{1.5cm}|Y|}
+\hline
+\textbf{Cấu hình} & \textbf{Best Ep} & \textbf{Best Val Loss} & \textbf{Test Acc (\%)} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} \\ \hline
+\texttt{Sigmoid + Xavier} & 30 & 0.1700 & 92.66\% & 0.9296 & 0.9231 & 0.9263 \\ \hline
+\texttt{Tanh + Xavier} & \textbf{29} & \textbf{0.1355} & 93.01\% & 0.9241 & \textbf{0.9371} & 0.9306 \\ \hline
+\texttt{ReLU + He} & 32 & 0.1452 & \textbf{93.71\%} & \textbf{0.9371} & \textbf{0.9371} & \textbf{0.9371} \\ \hline
+\end{tabularx}
+\end{table}
+
+Từ Bảng \ref{tab:activation_compare}, cấu hình \texttt{Sigmoid + Xavier} có hàm mất mát khởi đầu cao nhất ($0.6359$ tại Epoch 1 so với $0.4347$ của Tanh và $0.4103$ của ReLU) và dừng ở mức \texttt{Best Val Loss} là $0.1700$. Nguyên nhân là đầu ra Sigmoid luôn mang dấu dương (không đối xứng qua $0$) khiến vector gradient cùng dấu trong quá trình cập nhật, đồng thời đạo hàm bị giới hạn tối đa ở $0.25$ làm tốc độ truyền tín hiệu qua hai tầng ẩn chậm hơn.
+
+Hai cấu hình \texttt{Tanh + Xavier} và \texttt{ReLU + He} đều hội tụ nhanh và đạt hiệu năng tương đương nhau. Theo tiêu chí chọn mô hình có mất mát trên tập kiểm định (\texttt{Best Val Loss}) nhỏ nhất, \texttt{Tanh + Xavier} được chọn làm mô hình đại diện với \texttt{Best Val Loss = 0.1355} tại Epoch 29. Trên tập Test gồm 286 ảnh, chênh lệch $0.70$ điểm phần trăm giữa \texttt{ReLU + He} ($93.71\%$, 268/286 ảnh đúng) và \texttt{Tanh + Xavier} ($93.01\%$, 266/286 ảnh đúng) chỉ tương ứng đúng 2 mẫu ảnh.
+
+\section{Phân tích quá trình huấn luyện mô hình tốt nhất}
+Hình \ref{fig:loss_curve} thể hiện sự thay đổi của hàm mất mát và độ chính xác trên cả hai tập Train và Validation qua 35 epoch của cấu hình \texttt{Tanh + Xavier}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/figures/04_train_val_loss_curve.png}
+    \caption{Đường cong hàm mất mát và độ chính xác của mô hình \texttt{Tanh + Xavier} qua 35 epoch}
+    \label{fig:loss_curve}
+\end{figure}
+
+Đường cong \texttt{Train Loss} giảm nhanh từ $0.4347$ (Epoch 1) xuống $0.1966$ (Epoch 5) và tiếp tục hạ về $0.1266$ ở Epoch 35. Trên tập kiểm định, \texttt{Validation Loss} giảm từ $0.2456$ xuống cực tiểu toàn cục $0.1355$ tại Epoch 29 (chấm đỏ trên biểu đồ) với \texttt{Validation Accuracy} đạt $95.07\%$. Trong giai đoạn cuối từ Epoch 30 đến 35, \texttt{Train Accuracy} tăng lên $97.67\%$ còn \texttt{Validation Accuracy} giữ ổn định quanh mức $94.7\%$--$95.77\%$, chưa có dấu hiệu \texttt{Validation Loss} bật tăng do quá khớp (overfitting). Một vài đỉnh dao động cục bộ (như mức $0.23$ quanh Epoch 14) xuất phát từ biến thiên ngẫu nhiên của tăng cường dữ liệu mỗi epoch kết hợp với Momentum $0.85$.
+
+\section{Đánh giá chi tiết trên tập Test và phân tích lỗi}
+Bộ trọng số tốt nhất lưu tại Epoch 29 được nạp lại từ tệp \texttt{best\_model\_weights.pt} để chạy đánh giá một lần duy nhất trên tập Test độc lập gồm 286 ảnh (143 ảnh \texttt{nofire}, 143 ảnh \texttt{fire}). Kết quả chi tiết được trình bày trong Bảng \ref{tab:test_metrics} và minh họa tại Hình \ref{fig:confusion}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp kết quả đánh giá mô hình \texttt{Tanh + Xavier} trên tập Test ($N = 286$)}
+\label{tab:test_metrics}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|L{4.2cm}|C{3.2cm}|Y|}
+\hline
+\textbf{Chỉ số đánh giá} & \textbf{Giá trị đo được} & \textbf{Diễn giải chi tiết} \\ \hline
+True Positive (TP) & $134$ ($46.9\%$) & Dự đoán đúng 134/143 ảnh có cháy rừng \\ \hline
+True Negative (TN) & $132$ ($46.2\%$) & Dự đoán đúng 132/143 ảnh rừng bình thường \\ \hline
+False Positive (FP) & $11$ ($3.8\%$) & 11 ảnh không cháy bị báo nhầm thành có cháy \\ \hline
+False Negative (FN) & $9$ ($3.1\%$) & 9 ảnh có cháy bị bỏ sót thành không cháy \\ \hline
+Accuracy (\%) & \textbf{93.01\%} & Tổng số mẫu dự đoán đúng: $266 / 286$ \\ \hline
+Precision & \textbf{0.9241} (92.41\%) & Tỷ lệ ảnh thực sự cháy trong các ca báo động \\ \hline
+Recall (Sensitivity) & \textbf{0.9371} (93.71\%) & Khả năng phát hiện đúng các ảnh cháy rừng \\ \hline
+F1-Score & \textbf{0.9306} (93.06\%) & Trung bình điều hòa giữa Precision và Recall \\ \hline
+Specificity & \textbf{0.9231} (92.31\%) & Tỷ lệ nhận diện đúng cảnh rừng không cháy \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/figures/05_test_confusion_matrix.png}
+    \caption{Ma trận nhầm lẫn và biểu đồ tổng hợp năm độ đo đánh giá trên tập Test}
+    \label{fig:confusion}
+\end{figure}
+
+Khảo sát trực tiếp 20 ảnh bị phân lớp sai trên tập Test cho thấy hai nhóm lỗi đặc trưng. Trong 11 mẫu báo nhầm (False Positive), phần lớn là cảnh thiên nhiên có mảng màu đỏ, cam hoặc vàng chiếm diện tích lớn như hoàng hôn ánh cam rực ($p = 0.94$ và $p = 0.96$), cánh đồng hoa đỏ ($p = 0.91$), vách đá sa thạch đỏ ($p = 0.74$) hay tán lá mùa thu ($p = 0.73$ đến $0.91$); hai mẫu còn lại là rừng sương mù và đường đất sáng có xác suất sát ngưỡng ($p = 0.51$ và $p = 0.52$). Với 9 mẫu bỏ sót (False Negative), phần lớn là ảnh cháy rừng có cột khói xám dày hoặc nền trời tối che phủ rộng, còn ngọn lửa chỉ chiếm dải hẹp ở rìa ảnh hay bị tán cây che khuất ($p$ nằm trong đoạn $0.02$ đến $0.40$).
+
+Nguyên nhân của các lỗi trên gắn trực tiếp với cách trải phẳng ảnh $64 \times 64$ thành vector $12,288$ chiều: tầng ẩn đầu tiên của MLP học trọng số theo phân bố màu sắc tại các vị trí điểm ảnh cố định, chưa bất biến theo phép dịch chuyển cục bộ như mạng tích chập. Khi cảnh thường mang tông đỏ cam mạnh hoặc ngọn lửa bị khói che phần lớn khung hình, mô hình dễ phân lớp nhầm. Trong bài toán cảnh báo cháy rừng thực tế, bỏ sót đám cháy (FN) gây hậu quả nặng hơn báo nhầm (FP), nên chọn cấu hình đạt Recall cao ($93.71\%$) hoặc hạ nhẹ ngưỡng phân loại dưới $0.5$ sẽ có lợi hơn về mặt an toàn.

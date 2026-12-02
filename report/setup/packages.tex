@@ -1,0 +1,52 @@
+% --- FONT CHỮ VÀ NGÔN NGỮ ---
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}       % Mã hóa font tiếng Việt khi dùng pdfLaTeX
+  \usepackage{mathptmx}          % Font Times-compatible khi dùng pdfLaTeX
+\else
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}  % Font Times New Roman thật khi dùng XeLaTeX/LuaLaTeX
+  \setsansfont{Times New Roman}
+  \setmonofont{Courier New}
+\fi
+\usepackage[vietnamese]{babel} % Quy tắc ngắt dòng tiếng Việt
+\usepackage{amsmath}           % Hỗ trợ lệnh \text trong công thức toán
+\usepackage{amssymb}           % Hỗ trợ ký hiệu tập hợp toán học (\mathbb)
+
+% --- CĂN CHỈNH VÀ KHOẢNG CÁCH ---
+\usepackage{geometry}          % Căn lề
+\usepackage{setspace}          % Chỉnh khoảng cách dòng (1.5 lines)
+\usepackage{indentfirst}       % Thụt đầu dòng đoạn đầu tiên
+
+% --- TIÊU ĐỀ VÀ MỤC LỤC (QUAN TRỌNG) ---
+\usepackage{titlesec}          % Tùy biến hiển thị Heading (I, 1, 1.1...)
+\usepackage[titletoc]{appendix}% Phụ lục
+\usepackage{enumitem}          % Tùy biến danh sách (itemize/enumerate)
+
+% --- HÌNH ẢNH VÀ ĐỒ HỌA ---
+\usepackage{graphicx}
+\usepackage{float}             % Ép vị trí hình (H)
+\usepackage{tikz}              % Vẽ khung bìa (BẮT BUỘC CHO TRANG BÌA CỦA BẠN)
+\usetikzlibrary{calc}          % Thư viện tính toán tọa độ cho TikZ
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[section]{placeins}  % Không cho bảng/hình trôi qua section kế tiếp
+\usepackage{tcolorbox}
+
+% --- CODE VÀ THUẬT TOÁN (CHO CNTT) ---
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage{xcolor}
+\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
+
+% --- BẢNG BIỂU ---
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{ragged2e}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{longtable}
+
+% --- LIÊN KẾT (Luôn để cuối cùng) ---
+\usepackage[hidelinks, unicode]{hyperref}

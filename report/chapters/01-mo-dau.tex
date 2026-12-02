@@ -1,0 +1,124 @@
+% !TEX root = ../main.tex
+\chapter{GIỚI THIỆU TỔNG QUAN VÀ BẢNG TỰ ĐÁNH GIÁ}
+
+\section{Mục tiêu bài tập}
+Mục tiêu phân lớp ảnh cháy rừng thành hai lớp \texttt{fire} và \texttt{nofire} bằng mạng nơ-ron truyền thẳng nhiều tầng (Multi-Layer Perceptron, MLP) xây dựng trên PyTorch \cite{paszke2019pytorch}. Mạng nhận đầu vào là vector ảnh một chiều đã chuẩn hóa về đoạn $[0, 1]$, kế thừa \texttt{torch.nn.Module} và tự cài đặt cả lan truyền xuôi lẫn lan truyền ngược.
+
+Các thành phần sau được viết lại bằng phép toán tensor, không dùng lớp hoặc hàm có sẵn của PyTorch và Scikit-learn: ba hàm kích hoạt cùng đạo hàm, ba phương pháp khởi tạo trọng số, độ đo Accuracy (\%) và bốn độ đo phân loại nhị phân khác. Chương trình so sánh tốc độ hội tụ của hàm mất mát giữa ba phương pháp khởi tạo trên cùng bộ siêu tham số, đồng thời xuất các biểu đồ minh chứng ở độ phân giải 300 DPI.
+
+Mã nguồn và thực nghiệm chạy trên Python 3.13, PyTorch 2.6.0+cu124 với GPU NVIDIA GeForce RTX 2050
+
+\section{Bảng tự đánh giá mức độ hoàn thành công việc}
+Bảng \ref{tab:self_evaluation} đối chiếu kết quả tự đánh giá mức độ hoàn thành của từng nội dung theo yêu cầu trong tài liệu hướng dẫn thực hành \cite{hcmus_ivp_lab02}.
+
+\begin{table}[H]
+\centering
+\singlespacing
+\caption{Bảng tự đánh giá mức độ hoàn thành các yêu cầu của Bài tập thực hành \#02}
+\label{tab:self_evaluation}
+\fontsize{9pt}{12pt}\selectfont
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{|C{1.0cm}|L{3.1cm}|Y|C{1.8cm}|}
+\hline
+\textbf{STT} & \textbf{Nội dung yêu cầu} & \textbf{Chi tiết thực hiện và kết quả đạt được} & \textbf{Tỷ lệ hoàn thành} \\ \hline
+
+1 & Lựa chọn tập dữ liệu 2 lớp&
+Gom 1,900 ảnh thuộc hai lớp cân bằng (\texttt{nofire}: 950 ảnh, \texttt{fire}: 950 ảnh) từ bộ Wildfire Detection Image Data, chia sẵn vào \texttt{source/data/} và đính kèm liên kết Google Drive công khai. & \textbf{100\%} \\ \hline
+
+2 & Tăng cường dữ liệu &
+Tự cài đặt 3 kỹ thuật trên tập Train gồm lật ngang ngẫu nhiên, xoay góc trong $[-15^\circ, +15^\circ]$ với đệm biên phản xạ và biến đổi độ sáng, tương phản. & \textbf{100\%} \\ \hline
+
+3 & Phân chia dữ liệu và tiền xử lý &
+Chia phân tầng cố định \texttt{seed=42} theo tỷ lệ 70\% Train (1,330 ảnh), 15\% Validation (284 ảnh), 15\% Test (286 ảnh). Resize về $64 \times 64 \times 3$, chuẩn hóa về $[0, 1]$ và trải phẳng thành vector 1D kích thước $D = 12,288$. & \textbf{100\%} \\ \hline
+
+4 & Thiết kế mô hình MLP &
+Xây dựng lớp \texttt{BinaryMLP} kế thừa \texttt{torch.nn.Module} nhận vector 1D kích thước $12,288$, cấu trúc $12,288 \to 256 \to 64 \to 1$ với tổng cộng 3,162,497 tham số, cài đặt tường minh cả \texttt{forward} và \texttt{backward}. & \textbf{100\%} \\ \hline
+
+5 & Tự cài đặt hàm kích hoạt &
+Tự cài đặt 3 hàm kích hoạt (\texttt{Sigmoid}, \texttt{Tanh}, \texttt{ReLU}) cùng 3 hàm đạo hàm tương ứng bằng phép toán Tensor PyTorch, có kẹp biên chống tràn số mũ và kiểm thử đơn vị. & \textbf{100\%} \\ \hline
+
+6 & Khởi tạo trọng số và so sánh hội tụ &
+Tự cài đặt 3 phương pháp gồm Random Normal mặc định, Xavier (Glorot) và He (Kaiming); thực nghiệm so sánh đường cong mất mát qua 30 epoch trên cùng cấu hình. & \textbf{100\%} \\ \hline
+
+7 & Tự cài đặt độ đo đánh giá &
+Tự cài đặt ma trận nhầm lẫn (\texttt{TP}, \texttt{TN}, \texttt{FP}, \texttt{FN}), \texttt{Accuracy (\%)}, \texttt{Precision}, \texttt{Recall}, \texttt{F1-Score} và \texttt{Specificity} tại ngưỡng 0.5. & \textbf{100\%} \\ \hline
+
+8 & Trực quan hóa kết quả và quy chuẩn mã nguồn &
+Xuất 5 biểu đồ 300 DPI phục vụ báo cáo (lưới ảnh tăng cường, sơ đồ kiến trúc, hội tụ khởi tạo, đường cong loss, ma trận nhầm lẫn); mã nguồn có chú thích tiếng Việt rõ ràng. & \textbf{100\%} \\ \hline
+
+\end{tabularx}
+\end{table}
+
+\clearpage
+\section{Danh mục các chức năng có trong chương trình}
+Bảng \ref{tab:functions_list} tổng hợp danh sách các hàm và lớp được cài đặt trong sáu module của thư mục \texttt{source/}, kèm tóm tắt nhiệm vụ và vị trí minh chứng trong báo cáo.
+
+\begingroup
+\singlespacing
+\fontsize{8pt}{11pt}\selectfont
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{|L{2.45cm}|L{2.05cm}|L{4.75cm}|L{3.55cm}|C{1.85cm}|}
+\caption{Danh mục chức năng cài đặt trong chương trình và vị trí minh chứng} \label{tab:functions_list} \\
+\hline
+\textbf{Module} & \textbf{Chức năng} & \textbf{Hàm / Lớp thực thi} & \textbf{Tóm tắt nhiệm vụ} & \textbf{Minh chứng} \\ \hline
+\endfirsthead
+
+\multicolumn{5}{c}%
+{{\bfseries Bảng \thetable: Danh mục chức năng cài đặt trong chương trình (tiếp theo)}} \\[0.5ex]
+\hline
+\textbf{Module} & \textbf{Chức năng} & \textbf{Hàm / Lớp thực thi} & \textbf{Tóm tắt nhiệm vụ} & \textbf{Minh chứng} \\ \hline
+\endhead
+
+\hline
+\multicolumn{5}{|r|}{{\textit{Xem tiếp ở trang sau...}}} \\ \hline
+\endfoot
+
+\hline
+\endlastfoot
+
+\multirow{8}{*}{\texttt{dataset.py}}
+& Chuẩn bị thư mục & \texttt{prepare\_split\_directories} & Gom ảnh thô và chia vào \texttt{source/data/} & Bảng \ref{tab:data_split} \\ \cline{2-5}
+& Đọc tập đã chia & \texttt{load\_splits\_from\_\allowbreak{}source\_data} & Đọc ảnh từ \texttt{train/}, \texttt{val/}, \texttt{test/} & Bảng \ref{tab:data_split} \\ \cline{2-5}
+& Chia phân tầng & \texttt{stratified\_split} & Chia tỷ lệ 70/15/15 giữ cân bằng 2 lớp & Bảng \ref{tab:data_split} \\ \cline{2-5}
+& Tiền xử lý ảnh & \texttt{preprocess\_image} & Resize $64 \times 64$ và chuẩn hóa $[0, 1]$ & Mục \ref{sec:preprocessing} \\ \cline{2-5}
+& Trải phẳng 1D & \texttt{flatten\_images\_\allowbreak{}to\_tensor} & Chuyển $(N,H,W,C)$ thành $(N, 12288)$ & Mục \ref{sec:preprocessing} \\ \cline{2-5}
+& Tăng cường dữ liệu & \texttt{random\_horizontal\_flip}, \texttt{random\_rotation}, \texttt{random\_brightness\_\allowbreak{}contrast}, \texttt{apply\_augmentations} & Áp dụng lật ngang, xoay góc và đổi sáng, tương phản trên tập Train & Hình \ref{fig:augmentation} \\ \cline{2-5}
+& Điều phối dữ liệu & Lớp \texttt{WildfireDatasetPipeline} (\texttt{iterate\_train\_batches}, \texttt{print\_statistics}) & Quản lý toàn bộ tập ảnh và sinh mini-batch tăng cường & Bảng \ref{tab:data_split} \\ \hline
+
+\multirow{4}{*}{\texttt{activations.py}}
+& Hàm Sigmoid & \texttt{sigmoid}, \texttt{sigmoid\_derivative} & Tính $\sigma(z)$ và đạo hàm $a(1-a)$ & Mục \ref{sec:activations} \\ \cline{2-5}
+& Hàm Tanh & \texttt{tanh}, \texttt{tanh\_derivative} & Tính $\tanh(z)$ và đạo hàm $1 - a^2$ & Mục \ref{sec:activations} \\ \cline{2-5}
+& Hàm ReLU & \texttt{relu}, \texttt{relu\_derivative} & Tính $\max(0, z)$ và đạo hàm bậc thang & Mục \ref{sec:activations} \\ \cline{2-5}
+& Chọn kích hoạt & \texttt{get\_activation} & Trả về cặp hàm và đạo hàm theo tên & Bảng \ref{tab:activation_compare} \\ \hline
+
+\multirow{5}{*}{\texttt{initializers.py}}
+& Random Normal & \texttt{init\_random\_normal} & Sinh trọng số $\mathcal{N}(0, \text{std}^2)$ & Bảng \ref{tab:init_std} \\ \cline{2-5}
+& Xavier / Glorot & \texttt{init\_xavier\_normal} & Sinh trọng số $\mathcal{N}(0, 2/(n_{\text{in}} + n_{\text{out}}))$ & Bảng \ref{tab:init_std} \\ \cline{2-5}
+& He / Kaiming & \texttt{init\_he\_normal} & Sinh trọng số $\mathcal{N}(0, 2/n_{\text{in}})$ & Bảng \ref{tab:init_std} \\ \cline{2-5}
+& Khởi tạo bias & \texttt{init\_zeros\_bias} & Tạo vector độ lệch 0 kích thước $(1, n_{\text{out}})$ & Mục \ref{sec:mlp_arch} \\ \cline{2-5}
+& Điều phối khởi tạo & \texttt{initialize\_weights} & Chọn phương pháp khởi tạo theo tên & Bảng \ref{tab:init_compare} \\ \hline
+
+\pagebreak
+\multirow{6}{*}{\texttt{model.py}}
+& Khởi tạo MLP & \texttt{BinaryMLP.\_\_init\_\_}, \texttt{count\_parameters} & Tạo mạng $D \to 256 \to 64 \to 1$ kế thừa \texttt{nn.Module} & Bảng \ref{tab:architecture} \\ \cline{2-5}
+& Lan truyền xuôi & \texttt{BinaryMLP.forward} & Tính tích ma trận và hàm kích hoạt từng tầng & Mục \ref{sec:forward_backward} \\ \cline{2-5}
+& Hàm mất mát & \texttt{BinaryMLP.compute\_loss} & Tính BCE (hoặc MSE) có chống $\log(0)$ & Mục \ref{sec:forward_backward} \\ \cline{2-5}
+& Lan truyền ngược & \texttt{BinaryMLP.backward}, \texttt{train\_step} & Tự tính gradient theo chain rule và cập nhật SGD Momentum & Thuật toán \ref{alg:train_step} \\ \cline{2-5}
+& Huấn luyện & \texttt{BinaryMLP.fit} & Huấn luyện theo epoch và lưu trọng số tốt nhất theo \texttt{val\_loss} & Hình \ref{fig:loss_curve} \\ \cline{2-5}
+& Dự đoán và lưu trữ & \texttt{predict\_proba}, \texttt{predict}, \texttt{save\_weights}, \texttt{load\_weights} & Dự đoán nhãn nhị phân, lưu và nạp tệp trọng số \texttt{.pt} & Bảng \ref{tab:test_metrics} \\ \hline
+
+\multirow{4}{*}{\texttt{metrics.py}}
+& Ma trận nhầm lẫn & \texttt{compute\_confusion\_matrix} & Đếm số mẫu \texttt{TP}, \texttt{TN}, \texttt{FP}, \texttt{FN} & Hình \ref{fig:confusion} \\ \cline{2-5}
+& Độ chính xác & \texttt{compute\_accuracy} & Tính tỷ lệ phân lớp đúng (\%) & Bảng \ref{tab:test_metrics} \\ \cline{2-5}
+& Độ đo phụ & \texttt{compute\_precision}, \texttt{compute\_recall}, \texttt{compute\_f1\_score}, \texttt{compute\_specificity} & Tính Precision, Recall, F1-Score và Specificity & Bảng \ref{tab:test_metrics} \\ \cline{2-5}
+& Tổng hợp độ đo & \texttt{evaluate\_all\_metrics} & Trả về từ điển đầy đủ các độ đo trên tập Test & Bảng \ref{tab:test_metrics} \\ \hline
+
+\multirow{4}{*}{\texttt{visualize.py}}
+& Lưới tăng cường & \texttt{plot\_augmentation\_grid} & Vẽ cặp ảnh gốc và 4 biến thể tăng cường & Hình \ref{fig:augmentation} \\ \cline{2-5}
+& Hội tụ khởi tạo & \texttt{plot\_weight\_init\_\allowbreak{}convergence} & So sánh Loss và Val Accuracy giữa 3 khởi tạo & Hình \ref{fig:init_convergence} \\ \cline{2-5}
+& Đường cong Loss & \texttt{plot\_train\_val\_\allowbreak{}loss\_curve} & Vẽ Train/Val Loss và Accuracy theo epoch & Hình \ref{fig:loss_curve} \\ \cline{2-5}
+& Ma trận nhầm lẫn & \texttt{plot\_test\_confusion\_\allowbreak{}matrix} & Vẽ heatmap ma trận nhầm lẫn và biểu đồ cột độ đo & Hình \ref{fig:confusion} \\ \hline
+
+\end{longtable}
+\endgroup

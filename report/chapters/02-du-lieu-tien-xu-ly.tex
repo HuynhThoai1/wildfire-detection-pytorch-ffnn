@@ -1,0 +1,66 @@
+% !TEX root = ../main.tex
+\chapter{DỮ LIỆU VÀ TIỀN XỬ LÝ ẢNH}
+
+\section{Mô tả tập dữ liệu và liên kết dự phòng}
+Bài toán thực nghiệm sử dụng tập ảnh phát hiện cháy rừng \textit{Wildfire Detection Image Data} trên nền tảng Kaggle \cite{wildfire_kaggle}. Bộ dữ liệu gốc gồm 1,900 ảnh màu RGB định dạng \texttt{.jpg} có kích thước đồng nhất $250 \times 250 \times 3$. Khi đọc kiểm tra bằng OpenCV, toàn bộ 1,900 tệp đều mở được bình thường và không có ảnh hỏng.
+
+Hai lớp dữ liệu có số lượng cân bằng nhau với 950 ảnh mỗi lớp. Lớp âm tính (\texttt{nofire}, nhãn $0$) gồm ảnh chụp rừng cây, đồi núi hoặc mặt hồ ở trạng thái bình thường. Lớp dương tính (\texttt{fire}, nhãn $1$) gồm ảnh xuất hiện ngọn lửa cháy rừng hoặc cột khói dày bốc lên từ tán cây.
+
+Ở bản tải về nguyên gốc từ Kaggle, tác giả chia sẵn hai thư mục có kích thước: thư mục \texttt{Training and Validation} chứa 1,832 ảnh (928 \texttt{fire}, 904 \texttt{nofire}), còn thư mục \texttt{Testing} chỉ có 68 ảnh (22 \texttt{fire}, 46 \texttt{nofire}). Nếu giữ nguyên cách chia này, tập kiểm thử quá nhỏ và mất cân đối lớp khi tỷ lệ ảnh \texttt{fire} chỉ đạt $32.4\%$. Vì vậy, toàn bộ 1,900 ảnh được gom lại rồi phân chia và lưu trong thư mục \texttt{source/data/}.
+
+Bản dữ liệu đã gom nhóm và chia sẵn (dung lượng $24.80\text{ MB}$) được lưu dự phòng trên Google Drive tại: \url{https://drive.google.com/drive/folders/1xSllQqsUgxK6NRVOGPRzk0LobLADRICX}
+
+\section{Phân chia tập dữ liệu phân tầng (70\% - 15\% - 15\%)}
+\label{sec:data_split}
+Toàn bộ 1,900 ảnh được module \texttt{dataset} chia phân tầng thành ba tập độc lập Train, Validation và Test theo tỷ lệ $70\% : 15\% : 15\%$ với hạt giống cố định \texttt{seed = 42}, lưu lần lượt tại \texttt{source/data/train/}, \texttt{source/data/val/} và \texttt{source/data/test/}. Phép chia với tỷ lệ cân bằng $50\%$ \texttt{nofire} và $50\%$ \texttt{fire} trên cả ba tập, thu được 1,330 ảnh Train, 284 ảnh Validation và 286 ảnh Test như thống kê chi tiết ở Bảng \ref{tab:data_split}.
+
+\begin{table}[H]
+\centering
+\caption{Thống kê số lượng ảnh phân bố trên ba tập Train, Validation và Test}
+\label{tab:data_split}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|L{2.8cm}|C{1.4cm}|C{2.0cm}|C{1.8cm}|C{2.0cm}|Y|}
+\hline
+\textbf{Tập dữ liệu} & \textbf{Tỷ lệ} & \textbf{No Fire (0)} & \textbf{Fire (1)} & \textbf{Tổng ảnh} & \textbf{Kích thước Tensor sau Flatten} \\ \hline
+Train & 70\% & 665 & 665 & 1,330 & \texttt{(1330, 12288)} \\ \hline
+Validation & 15\% & 142 & 142 & 284 & \texttt{(284, 12288)} \\ \hline
+Test & 15\% & 143 & 143 & 286 & \texttt{(286, 12288)} \\ \hline
+\textbf{Tổng toàn bộ} & \textbf{100\%} & \textbf{950} & \textbf{950} & \textbf{1,900} & Vector 1D $D = 3 \times 64 \times 64 = 12,288$ \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Tiền xử lý ảnh}
+\label{sec:preprocessing}
+Hàm \texttt{\_read\_image\_rgb} đọc tệp \texttt{.jpg} qua luồng byte bằng \texttt{cv2.imdecode} để tránh lỗi đường dẫn Unicode trên Windows, đồng thời chuyển ảnh từ hệ màu BGR mặc định của OpenCV sang RGB. Tiếp đến, hàm \texttt{preprocess\_image} thu nhỏ ảnh từ $250 \times 250$ xuống $64 \times 64$ bằng phép nội suy vùng \texttt{cv2.INTER\_AREA}, cách nội suy phù hợp khi giảm kích thước ảnh nhằm hạn chế răng cưa \cite{opencv_docs}. Chọn độ phân giải $64 \times 64$ giúp giữ lại đủ chi tiết đám cháy và cột khói mà vẫn giới hạn chiều đầu vào ở mức $12,288$ phần tử, tránh việc giữ nguyên $250 \times 250 \times 3 = 187,500$ đặc trưng làm số tham số ở tầng đầu tiên của mạng MLP phình to hơn 15 lần.
+
+Giá trị điểm ảnh sau khi thu nhỏ được chuẩn hóa từ dải 8-bit về đoạn $[0.0, 1.0]$ kiểu \texttt{float32} theo công thức:
+\begin{equation}
+I_{\text{norm}}(y, x, c) = \frac{I_{\text{resized}}(y, x, c)}{255.0} \in [0.0, 1.0]
+\end{equation}
+Sau bước này, toàn bộ ảnh của ba tập được giữ ở dạng mảng 3D kích thước $(64, 64, 3)$ để phục vụ các phép biến đổi hình học trên tập huấn luyện trước khi trải phẳng.
+
+\section{Tăng cường dữ liệu trên tập huấn luyện}
+Hàm \texttt{apply\_augmentations} áp dụng nối tiếp ba phép tăng cường lên từng mini-batch của tập Train ngay trước bước trải phẳng; hai tập Validation và Test dùng ảnh sạch. Mỗi ảnh $I \in [0, 1]^{64 \times 64 \times 3}$ đi qua ba biến đổi độc lập sau:
+
+\textbf{Lật ngang ngẫu nhiên} (\texttt{random\_horizontal\_flip}): Áp dụng với xác suất $p = 0.5$, đảo ngược cột theo chiều rộng $W$ qua biểu thức $I'(y, x, c) = I(y, W - 1 - x, c)$, giúp mô hình nhận diện đám cháy bất kể vị trí trái hay phải trong khung hình.
+
+\textbf{Xoay góc ngẫu nhiên} (\texttt{random\_rotation}): Xoay ảnh quanh tâm $(W/2, H/2)$ một góc ngẫu nhiên $\theta \in [-15^\circ, +15^\circ]$ với xác suất $p = 0.6$, dùng nội suy song tuyến (\texttt{cv2.INTER\_LINEAR}). Phần rìa ngoài biên được lấp bằng phản xạ đối xứng (\texttt{cv2.BORDER\_REFLECT\_101}) để không tạo viền đen giả.
+
+\textbf{Thay đổi độ sáng và độ tương phản} (\texttt{random\_brightness\_\allowbreak{}contrast}): Lấy ngẫu nhiên hệ số tương phản $\alpha \in [0.85, 1.15]$ cùng độ lệch sáng $\beta \in [-0.10, +0.10]$ với xác suất $p = 0.6$, sau đó biến đổi tuyến tính cường độ điểm ảnh \cite{gonzalez2018digital}:
+\begin{equation}
+I'(y, x, c) = \text{clip}\big(\alpha \cdot I(y, x, c) + \beta, \; 0.0, \; 1.0\big)
+\end{equation}
+Phép biến đổi này mô phỏng điều kiện ánh sáng khác nhau giữa trời nắng gắt và trời nhiều mây. Kết quả từng phép biến đổi cùng tổ hợp cả ba trên hai mẫu \texttt{No Fire (0)} và hai mẫu \texttt{Fire (1)} thuộc tập Train được minh họa ở Hình \ref{fig:augmentation}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/figures/01_augmentation_grid.png}
+    \caption{So sánh ảnh gốc kích thước $64 \times 64 \times 3$ và bốn biến thể sau khi tăng cường dữ liệu}
+    \label{fig:augmentation}
+\end{figure}
+
+Quan sát Hình \ref{fig:augmentation} cho thấy ảnh lật ngang giữ nguyên sắc độ và độ nét; ảnh xoay góc không xuất hiện viền đen ở rìa nhờ \texttt{BORDER\_REFLECT\_101}; ảnh đổi sáng và tương phản thay đổi cường độ rõ ở vùng trời và ngọn lửa nhưng vẫn giữ nguyên hình dáng đối tượng. Khi phối hợp cả ba phép biến đổi, mỗi epoch tạo ra biến thể mới trên từng mini-batch nhằm giảm tình trạng học thuộc tập huấn luyện.
+
+\section{Trải phẳng ảnh thành vector 1D}
+\label{sec:flatten}
+Do mạng MLP chỉ nhận đầu vào một chiều, hàm \texttt{flatten\_images\_to\_tensor} chuyển vị mảng $N$ ảnh từ dạng $(N, H, W, C)$ sang chuẩn $(N, C, H, W)$ của PyTorch rồi trải phẳng thành tensor kiểu \texttt{float32} kích thước $(N, 12288)$, với $D = 3 \times 64 \times 64 = 12,288$. Đối với tập Train, thao tác trải phẳng thực hiện ngay trên từng mini-batch sau bước tăng cường dữ liệu; hai tập Validation và Test được trải phẳng trực tiếp từ ảnh sạch đã tiền xử lý. Mỗi hàng của tensor đầu ra là một vector đặc trưng 1D đưa thẳng vào tầng đầu vào của mạng \texttt{BinaryMLP}.

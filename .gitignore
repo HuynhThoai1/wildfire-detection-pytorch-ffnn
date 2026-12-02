@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Dataset & Model Checkpoints
+data/
+source/data/
+*.pt
+*.pth
+*.ckpt
+
+# LaTeX Build Artifacts
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.synctex.gz
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/main.pdf
+
+# Submission Archives & Staging
+*.zip
+24120457_th02/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/

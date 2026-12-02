@@ -1,0 +1,145 @@
+% !TEX root = ../main.tex
+\chapter{MÔ HÌNH MLP VÀ HÀM KÍCH HOẠT}
+
+\section{Tự cài đặt các hàm kích hoạt và đạo hàm}
+\label{sec:activations}
+Ba hàm kích hoạt và công thức đạo hàm tương ứng được cài đặt trực tiếp trong module \texttt{activations} bằng các phép toán Tensor PyTorch. Để tái sử dụng giá trị đã lưu ở bước lan truyền xuôi, các hàm đạo hàm nhận thẳng đầu vào là đầu ra sau kích hoạt $a = f(z)$.
+
+\subsection{Hàm Sigmoid và đạo hàm}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{sigmoid(z)} nhận tensor đầu vào tuyến tính $z \in \mathbb{R}^{B \times K}$ và trả về tensor cùng kích thước có giá trị trong khoảng $(0, 1)$. Hàm \texttt{sigmoid\_derivative(a)} nhận tensor đã kích hoạt $a = \sigma(z) \in (0, 1)^{B \times K}$ và trả về tensor đạo hàm riêng theo từng phần tử.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Hàm Sigmoid ánh xạ mọi giá trị thực về khoảng $(0, 1)$ theo công thức:
+\begin{equation}
+\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \sigma'(a) = a \cdot (1 - a)
+\end{equation}
+Khi $z$ âm quá lớn, số hạng $e^{-z}$ dễ vượt ngưỡng biểu diễn dấu phẩy động 32-bit. Do đó, hàm \texttt{sigmoid} kẹp $z$ vào đoạn $[-60.0, 60.0]$ bằng \texttt{torch.clamp} rồi tính phép chia $1.0 / (1.0 + \texttt{torch.exp}(-z_{\text{clamped}}))$. Hàm đạo hàm nhân từng phần tử giữa $a$ và $(1.0 - a)$, đạt cực đại $0.25$ tại $z = 0$ ($a = 0.5$) và tiệm cận $0$ ở hai biên.
+
+\subsection{Hàm Tanh và đạo hàm}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{tanh(z)} nhận tensor tuyến tính $z \in \mathbb{R}^{B \times K}$ và trả về tensor cùng kích thước nằm trong khoảng $(-1, 1)$. Hàm \texttt{tanh\_derivative(a)} nhận tensor đã kích hoạt $a = \tanh(z) \in (-1, 1)^{B \times K}$ để tính đạo hàm tương ứng tại mỗi phần tử.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Hàm Hyperbolic Tangent (Tanh) đưa giá trị kích hoạt về khoảng đối xứng $(-1, 1)$ quanh tâm $0$:
+\begin{equation}
+\tanh(z) = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}, \qquad \tanh'(a) = 1 - a^2
+\end{equation}
+Để tránh tràn số ở cả hai lũy thừa $e^{z}$ và $e^{-z}$, hàm \texttt{tanh} kẹp $z$ trong đoạn $[-30.0, 30.0]$ bằng \texttt{torch.clamp}, tính riêng $\texttt{torch.exp}(z_{\text{clamped}})$ và $\texttt{torch.exp}(-z_{\text{clamped}})$, sau đó lấy hiệu chia cho tổng hai tensor này. Hàm đạo hàm tính $1.0 - (a \cdot a)$, đạt cực đại $1.0$ tại $z = 0$ ($a = 0$), lớn gấp bốn lần cực đại đạo hàm của Sigmoid.
+
+\subsection{Hàm ReLU và đạo hàm}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{relu(z)} nhận tensor thực $z \in \mathbb{R}^{B \times K}$ và trả về tensor không âm $a = \text{ReLU}(z) \ge 0$. Hàm \texttt{relu\_derivative(a)} nhận chính tensor $a$ đó và trả về mặt nạ đạo hàm nhị phân gồm các giá trị $0.0$ hoặc $1.0$.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Hàm ReLU giữ nguyên phần dương và đưa toàn bộ phần âm về $0$:
+\begin{equation}
+\text{ReLU}(z) = \max(0, z), \qquad \text{ReLU}'(a) =
+\begin{cases}
+1, & \text{nếu } a > 0 \\
+0, & \text{nếu } a \le 0
+\end{cases}
+\end{equation}
+Trong cài đặt, hàm \texttt{relu} tạo một tensor toàn $0$ cùng kích thước và kiểu dữ liệu với $z$ qua \texttt{torch.zeros\_like(z)}, rồi lọc điều kiện bằng \texttt{torch.where(z > 0.0, z, zeros)}. Tương tự, \texttt{relu\_derivative} tạo hai tensor toàn $1$ và toàn $0$ qua \texttt{torch.ones\_like(a)} và \texttt{torch.zeros\_like(a)}, sau đó dùng \texttt{torch.where(a > 0.0, ones, zeros)} để xuất mặt nạ đạo hàm.
+
+\subsection{Cơ chế gọi hàm và kiểm thử đơn vị}
+Ba cặp hàm kích hoạt và đạo hàm được đăng ký trong bảng ánh xạ \texttt{ACTIVATION\_REGISTRY} theo khóa tên (\texttt{'sigmoid'}, \texttt{'tanh'}, \texttt{'relu'}). Khi khởi tạo mạng \texttt{BinaryMLP}, chương trình chỉ cần gọi hàm điều phối \texttt{get\_activation(name)} để chuẩn hóa tên đầu vào và nhận lại cặp \texttt{(hàm\_kích\_hoạt, hàm\_đạo\_hàm)} dùng trực tiếp cho hai pha lan truyền xuôi và ngược.
+
+Kiểm thử đơn vị trên vector mẫu $z = [-2.0, 0.0, 2.0]$ cho thấy cả ba hàm tự cài đặt đều khớp với các hàm tham chiếu toán học chuẩn với sai số tuyệt đối nhỏ hơn $10^{-6}$. Các hàm đạo hàm trả về đúng giá trị giải tích: $\sigma'(\sigma(0)) = 0.25$, $\tanh'(\tanh(0)) = 1.0$, và $\text{ReLU}'(\text{ReLU}([-3.0, 4.0])) = [0.0, 1.0]$.
+
+\section{Kiến trúc mạng nơ-ron truyền thẳng BinaryMLP}
+\label{sec:mlp_arch}
+Lớp \texttt{BinaryMLP} trong module \texttt{model} kế thừa trực tiếp từ \texttt{torch.nn.Module}. Mạng nhận đầu vào là vector ảnh 1D đã trải phẳng có số chiều $D = 12,288$, đi qua hai tầng ẩn có kích thước lần lượt là $256$ và $64$ nơ-ron, cuối cùng thu về $1$ nút đầu ra đi qua hàm Sigmoid để biểu diễn xác suất thuộc lớp \texttt{fire}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/figures/02_model_architecture.png}
+    \caption{Sơ đồ khối kiến trúc mạng \texttt{BinaryMLP} và luồng truyền xuôi, truyền ngược}
+    \label{fig:architecture}
+\end{figure}
+
+Khác với cách dùng lớp đóng gói \texttt{nn.Linear}, mỗi tầng trong \texttt{BinaryMLP} tự quản lý cặp tham số ma trận trọng số $\mathbf{W}^{(l)}$ và vector độ lệch $\mathbf{b}^{(l)}$ được lưu trong \texttt{nn.ParameterList} với thuộc tính \texttt{requires\_grad=False}. Việc tắt \texttt{requires\_grad} bảo đảm quá trình cập nhật trọng số hoàn toàn do hàm \texttt{backward} tự cài đặt thực hiện, đồng thời vẫn tận dụng được phương thức \texttt{state\_dict()} và \texttt{.to(device)} của \texttt{nn.Module} để lưu trữ và chuyển dữ liệu lên GPU. Bảng \ref{tab:architecture} liệt kê kích thước và số lượng tham số tại từng tầng của mạng.
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc các tầng và thống kê tham số của mạng \texttt{BinaryMLP}}
+\label{tab:architecture}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|L{2.8cm}|C{2.4cm}|C{2.4cm}|C{2.0cm}|Y|}
+\hline
+\textbf{Tầng mạng} & \textbf{Kích thước $\mathbf{W}^{(l)}$} & \textbf{Kích thước $\mathbf{b}^{(l)}$} & \textbf{Kích hoạt} & \textbf{Số tham số} \\ \hline
+Đầu vào (Flatten) & -- & -- & -- & $0$ \\ \hline
+Tầng ẩn 1 & $12,288 \times 256$ & $1 \times 256$ & Tùy chọn & $12,288 \times 256 + 256 = 3,145,984$ \\ \hline
+Tầng ẩn 2 & $256 \times 64$ & $1 \times 64$ & Tùy chọn & $256 \times 64 + 64 = 16,448$ \\ \hline
+Tầng đầu ra & $64 \times 1$ & $1 \times 1$ & Sigmoid & $64 \times 1 + 1 = 65$ \\ \hline
+\multicolumn{4}{|r|}{\textbf{Tổng số tham số huấn luyện}} & \textbf{3,162,497} \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Lan truyền xuôi, hàm mất mát và lan truyền ngược thủ công}
+\label{sec:forward_backward}
+
+\subsection{Lan truyền xuôi và hàm mất mát}
+Với một mini-batch đầu vào $\mathbf{A}^{(0)} = \mathbf{X} \in \mathbb{R}^{B \times 12288}$ (nếu đầu vào là tensor 4D thì tự động trải phẳng qua \texttt{reshape}), tại mỗi tầng $l \in \{1, 2, 3\}$, hàm \texttt{forward} tính tổ hợp tuyến tính rồi áp dụng hàm kích hoạt tương ứng:
+\begin{equation}
+\mathbf{Z}^{(l)} = \mathbf{A}^{(l-1)} \mathbf{W}^{(l)} + \mathbf{b}^{(l)}, \qquad
+\mathbf{A}^{(l)} =
+\begin{cases}
+f_{\text{hidden}}\big(\mathbf{Z}^{(l)}\big), & l \in \{1, 2\} \\
+\sigma\big(\mathbf{Z}^{(3)}\big), & l = 3
+\end{cases}
+\end{equation}
+Các ma trận $\mathbf{A}^{(l)}$ và $\mathbf{Z}^{(l)}$ được lưu vào bộ đệm trung gian để phục vụ tính đạo hàm ở pha truyền ngược.
+
+Hàm mất mát mặc định dùng cho bài toán phân lớp nhị phân là Binary Cross-Entropy (BCE), bên cạnh tùy chọn Mean Squared Error (MSE). Với xác suất dự đoán $\hat{\mathbf{y}} = \mathbf{A}^{(3)}$ được kẹp vào đoạn $[\epsilon, 1 - \epsilon]$ ($\epsilon = 10^{-7}$) nhằm tránh $\log(0)$, giá trị mất mát trung bình trên batch kích thước $B$ là:
+\begin{equation}
+\mathcal{L}_{\text{BCE}}(\mathbf{y}, \hat{\mathbf{y}}) = -\frac{1}{B} \sum_{i=1}^{B} \Big[ y_i \ln(\hat{y}_i) + (1 - y_i) \ln(1 - \hat{y}_i) \Big]
+\end{equation}
+
+\subsection{Lan truyền ngược thủ công theo quy tắc dây chuyền}
+Hàm \texttt{backward} tính gradient theo quy tắc dây chuyền từ tầng đầu ra ngược về tầng đầu vào, kết hợp điều chuẩn $L_2$ ($\lambda = 10^{-4}$), kẹp biên gradient trong $[-5.0, 5.0]$ và cập nhật tham số bằng SGD Momentum ($\mu = 0.85$, tốc độ học $\eta = 0.015$, kích thước lô $B = 64$).
+
+Tại tầng đầu ra $L = 3$, với cặp hàm mất mát BCE và kích hoạt Sigmoid, đạo hàm của hàm mất mát theo đầu vào tuyến tính $\mathbf{Z}^{(3)}$ rút gọn thành $\boldsymbol{\delta}^{(3)} = (\hat{\mathbf{y}} - \mathbf{y}) / B$ \cite{goodfellow2016deep} (khi chọn hàm MSE, biểu thức nhân thêm đạo hàm Sigmoid là $\boldsymbol{\delta}^{(3)} = \frac{2(\hat{\mathbf{y}} - \mathbf{y})}{B} \odot \sigma'(\hat{\mathbf{y}})$). Từ tầng $l = 3$ lùi về $1$, gradient theo trọng số và độ lệch được tính cùng bước truyền ngược sai số về tầng ẩn liền trước (khi $l > 1$):
+\begin{equation}
+\nabla_{\mathbf{W}^{(l)}}\mathcal{L} = (\mathbf{A}^{(l-1)})^T \boldsymbol{\delta}^{(l)} + \lambda \mathbf{W}^{(l)}, \qquad
+\nabla_{\mathbf{b}^{(l)}}\mathcal{L} = \sum_{i=1}^{B} \boldsymbol{\delta}^{(l)}_i, \qquad
+\boldsymbol{\delta}^{(l-1)} = \big(\boldsymbol{\delta}^{(l)} (\mathbf{W}^{(l)})^T\big) \odot f'_{\text{hidden}}(\mathbf{A}^{(l-1)})
+\end{equation}
+Cả hai gradient $\nabla_{\mathbf{W}^{(l)}}\mathcal{L}$ và $\nabla_{\mathbf{b}^{(l)}}\mathcal{L}$ được kẹp về đoạn $[-5.0, 5.0]$ nhằm tránh bùng nổ gradient khi khởi tạo trọng số có phương sai lớn. Sau đó, từng tầng cập nhật bộ đệm vận tốc $\mathbf{v}_{\mathbf{W}}^{(l)} \leftarrow \mu \mathbf{v}_{\mathbf{W}}^{(l)} + \eta \nabla_{\mathbf{W}^{(l)}}\mathcal{L}$ rồi cập nhật trọng số $\mathbf{W}^{(l)} \leftarrow \mathbf{W}^{(l)} - \mathbf{v}_{\mathbf{W}}^{(l)}$, và làm tương tự cho vector độ lệch $\mathbf{b}^{(l)}$.
+
+\subsection{Quy trình tổng hợp một bước huấn luyện}
+Thuật toán \ref{alg:train_step} tổng kết trọn vẹn luồng thực thi của phương thức \texttt{train\_step} trên một mini-batch, kết hợp cả pha lan truyền xuôi, tính hàm mất mát, lan truyền ngược thủ công và cập nhật SGD Momentum.
+
+\begin{algorithm}[H]
+\caption{Một bước huấn luyện (\texttt{train\_step}) trong \texttt{BinaryMLP}}
+\label{alg:train_step}
+\KwIn{Mini-batch $\mathbf{X}$ ($B \times D$), nhãn $\mathbf{y}$ ($B \times 1$), $\eta = 0.015$, $\mu = 0.85$, $\lambda = 10^{-4}$}
+\KwOut{Giá trị mất mát $\mathcal{L}$ và các tham số $\mathbf{W}^{(l)}, \mathbf{b}^{(l)}$ đã cập nhật}
+$\mathbf{A}^{(0)} \leftarrow \text{Flatten}(\mathbf{X})$\;
+\For{$l \leftarrow 1$ \KwTo $3$}{
+    $\mathbf{Z}^{(l)} \leftarrow \mathbf{A}^{(l-1)} \mathbf{W}^{(l)} + \mathbf{b}^{(l)}$\;
+    \If{$l < 3$}{
+        $\mathbf{A}^{(l)} \leftarrow f_{\text{hidden}}(\mathbf{Z}^{(l)})$\;
+    }
+    \Else{
+        $\mathbf{A}^{(l)} \leftarrow \sigma(\mathbf{Z}^{(l)})$\;
+    }
+}
+$\mathcal{L} \leftarrow \text{ComputeBCE}(\mathbf{y}, \mathbf{A}^{(3)}, \epsilon = 10^{-7})$\;
+$\boldsymbol{\delta} \leftarrow (\mathbf{A}^{(3)} - \mathbf{y}) / B$\;
+\For{$l \leftarrow 3$ \KwDownto $1$}{
+    $\mathbf{g}_{\mathbf{W}}^{(l)} \leftarrow \text{Clamp}\big((\mathbf{A}^{(l-1)})^T \boldsymbol{\delta} + \lambda \mathbf{W}^{(l)}, \; -5.0, \; 5.0\big)$\;
+    $\mathbf{g}_{\mathbf{b}}^{(l)} \leftarrow \text{Clamp}\big(\sum_{\text{rows}} \boldsymbol{\delta}, \; -5.0, \; 5.0\big)$\;
+    \If{$l > 1$}{
+        $\mathbf{E}_{\text{prev}} \leftarrow \boldsymbol{\delta} (\mathbf{W}^{(l)})^T$\;
+        $\boldsymbol{\delta} \leftarrow \mathbf{E}_{\text{prev}} \odot f'_{\text{hidden}}(\mathbf{A}^{(l-1)})$\;
+    }
+}
+\For{$l \leftarrow 1$ \KwTo $3$}{
+    $\mathbf{v}_{\mathbf{W}}^{(l)} \leftarrow \mu \mathbf{v}_{\mathbf{W}}^{(l)} + \eta \mathbf{g}_{\mathbf{W}}^{(l)}$; \quad $\mathbf{W}^{(l)} \leftarrow \mathbf{W}^{(l)} - \mathbf{v}_{\mathbf{W}}^{(l)}$\;
+    $\mathbf{v}_{\mathbf{b}}^{(l)} \leftarrow \mu \mathbf{v}_{\mathbf{b}}^{(l)} + \eta \mathbf{g}_{\mathbf{b}}^{(l)}$; \quad $\mathbf{b}^{(l)} \leftarrow \mathbf{b}^{(l)} - \mathbf{v}_{\mathbf{b}}^{(l)}$\;
+}
+\KwRet{$\mathcal{L}$}\;
+\end{algorithm}
+
+Trong hàm \texttt{fit}, sau mỗi epoch huấn luyện, mô hình tính giá trị mất mát và độ chính xác trên tập Validation. Bộ trọng số đạt \texttt{val\_loss} nhỏ nhất sẽ được sao lưu ra đĩa và tự động khôi phục lại vào cuối quá trình huấn luyện.

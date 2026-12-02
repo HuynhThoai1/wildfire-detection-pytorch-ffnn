@@ -1,0 +1,270 @@
+% ===================================================
+% 1. CẤU HÌNH TRANG VÀ DÒNG
+% ===================================================
+
+\geometry{
+  a4paper,
+  top=2.5cm, bottom=2.5cm,
+  left=2.5cm, right=2.5cm
+}
+
+\setstretch{1.5}
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{6pt}
+\emergencystretch=3em
+\hfuzz=10000pt
+\hbadness=10000
+\vfuzz=10000pt
+\vbadness=10000
+
+% Cấu hình bảng dùng chung
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcolumntype{Z}{>{\centering\arraybackslash}X}
+\AtBeginEnvironment{tabular}{\renewcommand{\arraystretch}{1.35}\setlength{\tabcolsep}{6pt}}
+\AtBeginEnvironment{tabularx}{\renewcommand{\arraystretch}{1.35}\setlength{\tabcolsep}{4pt}}
+
+% Đảm bảo nhãn và tham chiếu của bảng/hình hiển thị thống nhất theo số chương La Mã (Vd: Bảng II.1, Hình III.2)
+\renewcommand{\thetable}{\Roman{chapter}.\arabic{table}}
+\renewcommand{\thefigure}{\Roman{chapter}.\arabic{figure}}
+\makeatletter
+\renewcommand{\p@table}{}
+\renewcommand{\p@figure}{}
+\makeatother
+
+
+% ===================================================
+% 2. CẤU HÌNH HEADING (TITLESEC) - QUAN TRỌNG
+% ===================================================
+
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{3}
+
+% --- CẤU HÌNH CHO CHAPTER (Biến đổi lớn ở đây) ---
+
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{3}
+
+
+% --- CẤU HÌNH CHO CHAPTER ---
+
+% 1. Biến Chapter thành dạng "chạy liền" (không tự ngắt trang)
+\titleclass{\chapter}{straight}
+
+% 2. Đổi số chương sang LA MÃ (I, II, III...) <--- BẠN CẦN THÊM DÒNG NÀY
+\renewcommand{\thechapter}{\Roman{chapter}}
+
+% 3. Định dạng cho Chapter CÓ SỐ (Vd: Chương I): CĂN TRÁI
+\titleformat{\chapter}[hang] 
+  {\bfseries\Large}           
+  {\thechapter.}       % Nhãn sẽ hiển thị là: CHƯƠNG I.
+  {0.6em} 
+  {\MakeUppercase}            
+
+% 4. Định dạng cho Chapter KHÔNG SỐ (Vd: Lời cảm ơn): CĂN GIỮA
+\titleformat{name=\chapter, numberless}[block]
+  {\bfseries\Large\centering} 
+  {}                          
+  {0pt} 
+  {\MakeUppercase}
+
+% 5. Khoảng cách cho Chapter
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+
+\makeatletter
+\renewcommand*\l@chapter[2]{%
+  \ifnum \c@tocdepth >\m@ne
+    \addpenalty{-\@highpenalty}%
+    \vskip 1.0em \@plus\p@
+    \setlength\@tempdima{2.3em} % tăng khoảng dành cho số chương: VII, VIII...
+    \begingroup
+      \parindent \z@
+      \rightskip \@pnumwidth
+      \parfillskip -\@pnumwidth
+      \leavevmode \bfseries
+      \advance\leftskip\@tempdima
+      \hskip -\leftskip
+      #1\nobreak\hfill\nobreak
+      \hb@xt@\@pnumwidth{\hss #2}\par
+      \penalty\@highpenalty
+    \endgroup
+  \fi}
+\makeatother
+
+% --- Cấp 2: SECTION (Heading 2) ---
+\renewcommand{\thesection}{\arabic{section}} 
+\titleformat{\section}
+  {\bfseries\normalsize}
+  {\thesection.}
+  {0.5em}
+  {}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+
+% --- Cấp 3: SUBSECTION (Heading 3) ---
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\titleformat{\subsection}
+  {\bfseries\normalsize}
+  {\thesubsection.}
+  {0.5em}
+  {}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% --- Cấp 4: SUBSUBSECTION (Heading 4) ---
+\renewcommand{\thesubsubsection}{\thesubsection.\arabic{subsubsection}}
+\titleformat{\subsubsection}
+  {\bfseries\normalsize}
+  {\thesubsubsection.}
+  {0.5em}
+  {}
+\titlespacing*{\subsubsection}{0pt}{8pt}{4pt}
+
+% --- Cấp 5 & 6 giữ nguyên ---
+\renewcommand{\theparagraph}{\thesubsubsection.\arabic{paragraph}}
+\titleformat{\paragraph}{\bfseries\normalsize}{\theparagraph.}{0.5em}{}
+\titlespacing*{\paragraph}{0pt}{8pt}{4pt}
+
+\renewcommand{\thesubparagraph}{\alph{subparagraph}}
+\titleformat{\subparagraph}{\itshape\normalsize}{\thesubparagraph.}{0.5em}{}
+\titlespacing*{\subparagraph}{0pt}{8pt}{4pt}
+
+% Không cho bảng/hình trôi qua các mốc nội dung
+\pretocmd{\chapter}{\FloatBarrier}{}{}
+\pretocmd{\section}{\FloatBarrier}{}{}
+\pretocmd{\subsection}{\FloatBarrier}{}{}
+\pretocmd{\subsubsection}{\FloatBarrier}{}{}
+
+% ===================================================
+% 3. CÁC CẤU HÌNH KHÁC (Code, List, Việt hóa...)
+% ===================================================
+
+% Việt hóa tiêu đề
+\AtBeginDocument{
+    \renewcommand{\contentsname}{\centering MỤC LỤC} % Căn giữa tiêu đề Mục lục cho đẹp
+    \renewcommand{\listfigurename}{\centering DANH SÁCH HÌNH VẼ}
+    \renewcommand{\listtablename}{\centering DANH SÁCH BẢNG BIỂU}
+    \renewcommand{\refname}{\centering TÀI LIỆU THAM KHẢO}
+    \renewcommand{\bibname}{\centering TÀI LIỆU THAM KHẢO}
+    \renewcommand{\figurename}{Hình}
+    \renewcommand{\tablename}{Bảng}
+}
+
+% Cấu hình List (-, +)
+\setlist[itemize,1]{label={--}} 
+\setlist[itemize,2]{label={+}}  
+\setlist{
+    listparindent=\parindent,
+    parsep=3pt, itemsep=3pt, topsep=6pt, partopsep=0pt
+}
+
+% Cấu hình Code
+\definecolor{codegreen}{rgb}{0,0.45,0.25}
+\definecolor{codegray}{rgb}{0.42,0.45,0.50}
+\definecolor{codeblue}{rgb}{0.02,0.24,0.52}
+\definecolor{backcolour}{rgb}{0.97,0.98,1.00}
+\definecolor{codeframe}{rgb}{0.12,0.34,0.66}
+
+\newcommand{\codeblocktitle}[1]{%
+    \vspace{4pt}%
+    \noindent{\small\bfseries #1}\par\vspace{2pt}%
+}
+
+\DefineVerbatimEnvironment{pseudocode}{Verbatim}{
+    formatcom=\ttfamily\fontsize{9pt}{13pt}\selectfont,
+    numbers=left,
+    numbersep=8pt,
+    breaklines=true,
+    breakanywhere=true,
+    tabsize=4,
+    bgcolor=backcolour,
+    xleftmargin=0.5em
+}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{codeblue}\bfseries,
+    numberstyle=\scriptsize\color{codegray},
+    basicstyle=\ttfamily\fontsize{9pt}{13pt}\selectfont,
+    lineskip=1pt,
+    columns=fullflexible,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=8pt,
+    showspaces=false,
+    tabsize=4,
+    frame=none,
+    xleftmargin=0.5em,
+    aboveskip=0pt,
+    belowskip=0pt,
+    literate=
+        {á}{{\'a}}1 {à}{{\`a}}1 {ả}{{\h{a}}}1 {ã}{{\~a}}1 {ạ}{{\d{a}}}1
+        {ă}{{\u{a}}}1 {ắ}{{\'{\u{a}}}}1 {ằ}{{\`{\u{a}}}}1 {ẳ}{{\h{\u{a}}}}1 {ẵ}{{\~{\u{a}}}}1 {ặ}{{\d{\u{a}}}}1
+        {â}{{\^{a}}}1 {ấ}{{\'{\^{a}}}}1 {ầ}{{\`{\^{a}}}}1 {ẩ}{{\h{\^{a}}}}1 {ẫ}{{\~{\^{a}}}}1 {ậ}{{\d{\^{a}}}}1
+        {é}{{\'e}}1 {è}{{\`e}}1 {ẻ}{{\h{e}}}1 {ẽ}{{\~e}}1 {ẹ}{{\d{e}}}1
+        {ê}{{\^{e}}}1 {ế}{{\'{\^{e}}}}1 {ề}{{\`{\^{e}}}}1 {ể}{{\h{\^{e}}}}1 {ễ}{{\~{\^{e}}}}1 {ệ}{{\d{\^{e}}}}1
+        {í}{{\'i}}1 {ì}{{\`i}}1 {ỉ}{{\h{i}}}1 {ĩ}{{\~i}}1 {ị}{{\d{i}}}1
+        {ó}{{\'o}}1 {ò}{{\`o}}1 {ỏ}{{\h{o}}}1 {õ}{{\~o}}1 {ọ}{{\d{o}}}1
+        {ô}{{\^{o}}}1 {ố}{{\'{\^{o}}}}1 {ồ}{{\`{\^{o}}}}1 {ổ}{{\h{\^{o}}}}1 {ỗ}{{\~{\^{o}}}}1 {ộ}{{\d{\^{o}}}}1
+        {ơ}{{\ohorn}}1 {ớ}{{\'{\ohorn}}}1 {ờ}{{\`{\ohorn}}}1 {ở}{{\h{\ohorn}}}1 {ỡ}{{\~{\ohorn}}}1 {ợ}{{\d{\ohorn}}}1
+        {ú}{{\'u}}1 {ù}{{\`u}}1 {ủ}{{\h{u}}}1 {ũ}{{\~u}}1 {ụ}{{\d{u}}}1
+        {ư}{{\uhorn}}1 {ứ}{{\'{\uhorn}}}1 {ừ}{{\`{\uhorn}}}1 {ử}{{\h{\uhorn}}}1 {ữ}{{\~{\uhorn}}}1 {ự}{{\d{\uhorn}}}1
+        {ý}{{\'y}}1 {ỳ}{{\`y}}1 {ỷ}{{\h{y}}}1 {ỹ}{{\~y}}1 {ỵ}{{\d{y}}}1
+        {đ}{{\dj}}1
+        {Á}{{\'A}}1 {À}{{\`A}}1 {Ả}{{\h{A}}}1 {Ã}{{\~A}}1 {Ạ}{{\d{A}}}1
+        {Ă}{{\u{A}}}1 {Ắ}{{\'{\u{A}}}}1 {Ằ}{{\`{\u{A}}}}1 {Ẳ}{{\h{\u{A}}}}1 {Ẵ}{{\~{\u{A}}}}1 {Ặ}{{\d{\u{A}}}}1
+        {Â}{{\^{A}}}1 {Ấ}{{\'{\^{A}}}}1 {Ầ}{{\`{\^{A}}}}1 {Ẩ}{{\h{\^{A}}}}1 {Ẫ}{{\~{\^{A}}}}1 {Ậ}{{\d{\^{A}}}}1
+        {É}{{\'E}}1 {È}{{\`E}}1 {Ẻ}{{\h{E}}}1 {Ẽ}{{\~E}}1 {Ẹ}{{\d{E}}}1
+        {Ê}{{\^{E}}}1 {Ế}{{\'{\^{E}}}}1 {Ề}{{\`{\^{E}}}}1 {Ể}{{\h{\^{E}}}}1 {Ễ}{{\~{\^{E}}}}1 {Ệ}{{\d{\^{E}}}}1
+        {Í}{{\'I}}1 {Ì}{{\`I}}1 {Ỉ}{{\h{I}}}1 {Ĩ}{{\~I}}1 {Ị}{{\d{I}}}1
+        {Ó}{{\'O}}1 {Ò}{{\`O}}1 {Ỏ}{{\h{O}}}1 {Õ}{{\~O}}1 {Ọ}{{\d{O}}}1
+        {Ô}{{\^{O}}}1 {Ố}{{\'{\^{O}}}}1 {Ồ}{{\`{\^{O}}}}1 {Ổ}{{\h{\^{O}}}}1 {Ỗ}{{\~{\^{O}}}}1 {Ộ}{{\d{\^{O}}}}1
+        {Ơ}{{\OHORN}}1 {Ớ}{{\'{\OHORN}}}1 {Ờ}{{\`{\OHORN}}}1 {Ở}{{\h{\OHORN}}}1 {Ỡ}{{\~{\OHORN}}}1 {Ợ}{{\d{\OHORN}}}1
+        {Ú}{{\'U}}1 {Ù}{{\`U}}1 {Ủ}{{\h{U}}}1 {Ũ}{{\~U}}1 {Ụ}{{\d{U}}}1
+        {Ư}{{\UHORN}}1 {Ứ}{{\'{\UHORN}}}1 {Ừ}{{\`{\UHORN}}}1 {Ử}{{\h{\UHORN}}}1 {Ữ}{{\~{\UHORN}}}1 {Ự}{{\d{\UHORN}}}1
+        {Ý}{{\'Y}}1 {Ỳ}{{\`Y}}1 {Ỷ}{{\h{Y}}}1 {Ỹ}{{\~Y}}1 {Ỵ}{{\d{Y}}}1
+        {Đ}{{\DJ}}1,
+}
+\lstdefinestyle{pythonstyle}{style=mystyle}
+\lstset{style=mystyle}
+
+\tcbuselibrary{listings,skins,breakable}
+\newtcblisting{pseudocodebox}[2][]{
+    listing only,
+    breakable,
+    enhanced jigsaw,
+    colback=backcolour,
+    colframe=codeframe,
+    coltitle=white,
+    colbacktitle=codeframe,
+    fonttitle=\bfseries\small,
+    title={#2},
+    arc=1.5mm,
+    boxrule=0.5pt,
+    leftrule=2.5pt,
+    left=1mm,
+    right=1mm,
+    top=1mm,
+    bottom=1mm,
+    before skip=6pt,
+    after skip=8pt,
+    listing options={style=pythonstyle},
+    #1
+}
+\captionsetup*[figure]{
+    justification=centering,
+    singlelinecheck=false
+}
+
+% Việt hóa môi trường thuật toán (algorithm2e)
+\SetAlgorithmName{Thuật toán}{thuật toán}{Danh sách thuật toán}
+\SetKwInput{KwIn}{Đầu vào}
+\SetKwInput{KwOut}{Đầu ra}
+\SetKw{KwTo}{đến}
+\SetKw{KwDownto}{về}
+\SetKw{KwRet}{Trả về}
+\SetKwFor{For}{Với}{thực hiện}{Kết thúc}
+\SetKwIF{If}{ElseIf}{Else}{Nếu}{thì}{Ngược lại nếu}{Ngược lại}{Kết thúc}

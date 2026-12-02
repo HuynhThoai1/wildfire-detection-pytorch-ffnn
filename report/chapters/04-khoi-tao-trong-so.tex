@@ -1,0 +1,97 @@
+% !TEX root = ../main.tex
+\chapter{KHỞI TẠO TRỌNG SỐ VÀ TỐC ĐỘ HỘI TỤ}
+
+\section{Ảnh hưởng của phương sai trọng số trên dữ liệu ảnh 1D}
+Trong mạng MLP tiếp nhận ảnh trải phẳng, số lượng đặc trưng đầu vào lên tới $n_{\text{in}} = 12,288$. Xét một nơ-ron ở tầng ẩn đầu tiên tính tổng tuyến tính $z_j = \sum_{i=1}^{n_{\text{in}}} x_i W_{ij}$ (với độ lệch ban đầu $b_j = 0$). Giả sử các thành phần đầu vào $x_i$ và trọng số $W_{ij}$ độc lập thống kê với kỳ vọng bằng $0$, phương sai của đầu ra tuyến tính tuân theo quan hệ \cite{glorot2010understanding}:
+\begin{equation}
+\text{Var}(z_j) = n_{\text{in}} \cdot \text{Var}(x_i) \cdot \text{Var}(W_{ij})
+\end{equation}
+
+Khi khởi tạo trọng số theo phân phối chuẩn tắc $\mathcal{N}(0, 1)$ ($\text{Var}(W) = 1$), hệ số nhân $n_{\text{in}} = 12,288$ khuếch đại độ lớn của $z_j$ lên hàng chục hoặc hàng trăm đơn vị ngay ở lần truyền xuôi đầu tiên. Với Sigmoid hoặc Tanh, $|z_j|$ lớn đẩy nơ-ron vào vùng bão hòa có đạo hàm gần $0$, làm triệt tiêu tín hiệu cập nhật. Với ReLU, các giá trị dương quá lớn ép xác suất đầu ra sát hai biên $0$ hoặc $1$, khiến mất mát BCE tăng cao và quá trình học dao động mạnh ở các epoch đầu.
+
+\section{Ba phương pháp khởi tạo trọng số tự cài đặt}
+Module \texttt{initializers} tự cài đặt ba phương pháp sinh ma trận trọng số $\mathbf{W} \in \mathbb{R}^{n_{\text{in}} \times n_{\text{out}}}$ trực tiếp từ hàm sinh phân phối chuẩn \texttt{torch.randn}, không dùng \texttt{torch.nn.init}. Vector độ lệch $\mathbf{b}$ tại mọi tầng được khởi tạo toàn giá trị $0$ kích thước $(1, n_{\text{out}})$ thông qua \texttt{init\_zeros\_bias}.
+
+\subsection{Phân phối chuẩn ngẫu nhiên mặc định}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{init\_random\_normal} nhận số chiều đầu vào \texttt{fan\_in} ($n_{\text{in}}$), số chiều đầu ra \texttt{fan\_out} ($n_{\text{out}}$), độ lệch chuẩn \texttt{std} (mặc định $1.0$), cùng thiết bị và kiểu dữ liệu; đầu ra là tensor trọng số $\mathbf{W} \in \mathbb{R}^{n_{\text{in}} \times n_{\text{out}}}$.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Phương pháp mặc định lấy mẫu trọng số trực tiếp từ phân phối chuẩn $\mathcal{N}(0, \sigma^2)$ với độ lệch chuẩn cố định, không phụ thuộc vào số nút vào hay nút ra của tầng:
+\begin{equation}
+\mathbf{W} = \texttt{torch.randn}(n_{\text{in}}, n_{\text{out}}) \times \sigma, \qquad \sigma = 1.0
+\end{equation}
+Hàm gọi \texttt{torch.randn((fan\_in, fan\_out), device=device, dtype=dtype)} để sinh ma trận chuẩn tắc $\mathcal{N}(0, 1)$ rồi nhân vô hướng với \texttt{std}.
+
+\subsection{Khởi tạo Xavier / Glorot Normal}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{init\_xavier\_normal} nhận \texttt{fan\_in} ($n_{\text{in}}$), \texttt{fan\_out} ($n_{\text{out}}$), thiết bị và kiểu dữ liệu; trả về ma trận trọng số $\mathbf{W} \in \mathbb{R}^{n_{\text{in}} \times n_{\text{out}}}$ có phương sai chuẩn hóa theo kích thước tầng.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Phương pháp do Glorot và Bengio đề xuất \cite{glorot2010understanding} điều chỉnh phương sai theo tổng số nút vào và nút ra nhằm giữ ổn định biên độ tín hiệu ở cả chiều xuôi lẫn chiều ngược (phù hợp với Sigmoid và Tanh):
+\begin{equation}
+\sigma_{\text{Xavier}} = \sqrt{\frac{2}{n_{\text{in}} + n_{\text{out}}}}, \qquad \mathbf{W} = \texttt{torch.randn}(n_{\text{in}}, n_{\text{out}}) \times \sigma_{\text{Xavier}}
+\end{equation}
+Hàm tính hệ số $\sigma_{\text{Xavier}}$ bằng \texttt{math.sqrt(2.0 / (fan\_in + fan\_out))}, sau đó nhân với tensor sinh từ \texttt{torch.randn((fan\_in, fan\_out))}.
+
+\subsection{Khởi tạo He / Kaiming Normal}
+\subsubsection{Xác định đầu vào và đầu ra}
+Hàm \texttt{init\_he\_normal} nhận \texttt{fan\_in} ($n_{\text{in}}$), \texttt{fan\_out} ($n_{\text{out}}$), thiết bị và kiểu dữ liệu; trả về ma trận trọng số $\mathbf{W} \in \mathbb{R}^{n_{\text{in}} \times n_{\text{out}}}$ phù hợp với hàm kích hoạt ReLU.
+
+\subsubsection{Công thức toán học và cách cài đặt}
+Phương pháp của He và cộng sự \cite{he2015delving} loại bỏ hạng $n_{\text{out}}$ ở mẫu số. Do ReLU gán toàn bộ nửa âm về $0$ làm phương sai đầu ra giảm một nửa, tử số giữ hệ số $2$ để bù lại lượng phương sai bị mất:
+\begin{equation}
+\sigma_{\text{He}} = \sqrt{\frac{2}{n_{\text{in}}}}, \qquad \mathbf{W} = \texttt{torch.randn}(n_{\text{in}}, n_{\text{out}}) \times \sigma_{\text{He}}
+\end{equation}
+Hàm tính $\sigma_{\text{He}}$ qua \texttt{math.sqrt(2.0 / fan\_in)} rồi nhân trực tiếp với tensor sinh từ \texttt{torch.randn((fan\_in, fan\_out))}.
+
+\subsection{Cơ chế gọi hàm và kiểm chứng độ lệch chuẩn}
+Ba hàm khởi tạo được quản lý qua từ điển \texttt{INITIALIZER\_REGISTRY} với các khóa \texttt{'random\_normal'}, \texttt{'xavier'} và \texttt{'he'}. Khi khởi tạo từng tầng của mạng \texttt{BinaryMLP}, chương trình gọi hàm điều phối \texttt{initialize\_weights(method, fan\_in, fan\_out, ...)} kết hợp \texttt{init\_zeros\_bias(fan\_out)} để tạo đồng bộ cặp tham số $(\mathbf{W}^{(l)}, \mathbf{b}^{(l)})$ theo đúng tên phương pháp yêu cầu.
+
+Để kiểm tra độ chính xác của công thức cài đặt, Bảng \ref{tab:init_std} đối chiếu độ lệch chuẩn lý thuyết và độ lệch chuẩn đo được trên ma trận thử nghiệm kích thước $1000 \times 500$ với hạt giống \texttt{seed = 42}, đồng thời ghi nhận giá trị $\sigma$ thực tế tại tầng đầu tiên $12,288 \times 256$ của mạng \texttt{BinaryMLP}.
+
+\begin{table}[H]
+\centering
+\caption{Kiểm chứng độ lệch chuẩn của ba phương pháp khởi tạo trọng số}
+\label{tab:init_std}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|L{3.5cm}|C{3.2cm}|C{2.4cm}|C{2.4cm}|Y|}
+\hline
+\textbf{Phương pháp} & \textbf{Công thức $\sigma$} & \textbf{Lý thuyết ($1000 \times 500$)} & \textbf{Thực nghiệm ($1000 \times 500$)} & \textbf{$\sigma$ tại tầng đầu ($12288 \times 256$)} \\ \hline
+Random Normal & $1.0$ & $1.0000$ & $1.0014$ & $1.0000$ \\ \hline
+Xavier / Glorot & $\sqrt{2 / (n_{\text{in}} + n_{\text{out}})}$ & $0.0365$ & $0.0365$ & $0.0126$ \\ \hline
+He / Kaiming & $\sqrt{2 / n_{\text{in}}}$ & $0.0447$ & $0.0447$ & $0.0128$ \\ \hline
+\end{tabularx}
+\end{table}
+
+\section{Thực nghiệm so sánh tốc độ hội tụ}
+Để đánh giá tác động riêng của khởi tạo trọng số, ba mô hình \texttt{BinaryMLP} cùng kiến trúc $12,288 \to 256 \to 64 \to 1$ và cùng sử dụng hàm kích hoạt \texttt{ReLU} được huấn luyện qua 30 epoch trên tập Train có tăng cường dữ liệu. Các siêu tham số được giữ cố định hoàn toàn: kích thước lô $64$, tốc độ học $\eta = 0.015$, Momentum $\mu = 0.85$, điều chuẩn $L_2$ $\lambda = 10^{-4}$ và hạt giống \texttt{seed = 42}.
+
+Bảng \ref{tab:init_compare} tổng hợp giá trị hàm mất mát tại Epoch 1, Epoch 30, giá trị mất mát tốt nhất trên tập Validation cùng kết quả đánh giá trên tập Test của cả ba phương pháp.
+
+\begin{table}[H]
+\centering
+\caption{So sánh tốc độ hội tụ và hiệu năng giữa ba phương pháp khởi tạo (ReLU, 30 epoch)}
+\label{tab:init_compare}
+\fontsize{9pt}{12pt}\selectfont
+\begin{tabularx}{\linewidth}{|Y|C{2.0cm}|C{2.1cm}|C{2.2cm}|C{2.0cm}|C{1.9cm}|}
+\hline
+\textbf{Phương pháp khởi tạo} & \textbf{Loss Ep 1} & \textbf{Loss Ep 30} & \textbf{Best Val Loss} & \textbf{Test Acc (\%)} & \textbf{Test F1} \\ \hline
+Random Normal ($\sigma = 1.0$) & 5.0093 & 0.4404 & 0.3412 & 82.17\% & 0.7884 \\ \hline
+Xavier / Glorot & \textbf{0.4062} & 0.1556 & \textbf{0.1379} & 92.66\% & 0.9258 \\ \hline
+He / Kaiming & 0.4103 & \textbf{0.1436} & 0.1533 & \textbf{93.01\%} & \textbf{0.9296} \\ \hline
+\end{tabularx}
+\end{table}
+
+Diễn biến từng epoch của quá trình huấn luyện được trực quan hóa tại Hình \ref{fig:init_convergence}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/figures/03_weight_init_convergence.png}
+    \caption{So sánh đường cong Training Loss và Validation Accuracy giữa ba phương pháp khởi tạo trọng số}
+    \label{fig:init_convergence}
+\end{figure}
+
+Từ Bảng \ref{tab:init_compare} và Hình \ref{fig:init_convergence}, khởi tạo Random Normal ($\sigma = 1.0$) bắt đầu với \texttt{Train Loss} ở mức $5.0093$ và dao động mạnh trong năm epoch đầu, có lúc \texttt{Validation Accuracy} tụt về $50.00\%$ do mạng dự đoán toàn bộ mẫu vào một lớp. Nhờ kẹp gradient, mất mát hạ dần về $0.4404$ ở Epoch 30 nhưng hiệu năng trên tập Test chỉ đạt $82.17\%$ Accuracy. Cả Xavier lẫn He đều hạ \texttt{Train Loss} xuống quanh $0.41$ ngay từ Epoch 1 (thấp hơn khoảng 12 lần) và vượt mốc $94\%$ Validation Accuracy chỉ sau năm epoch.
+
+Đường cong hội tụ của Xavier và He gần như trùng nhau vì ở tầng đầu, số đặc trưng $n_{\text{in}} = 12,288$ lớn hơn rất nhiều so với $n_{\text{out}} = 256$, khiến hai độ lệch chuẩn khởi tạo xấp xỉ bằng nhau ($\sigma_{\text{Xavier}} \approx 0.0126$ so với $\sigma_{\text{He}} \approx 0.0128$). Sang tầng ẩn thứ hai ($256 \to 64$), He giữ phương sai lớn hơn nên đạt mất mát cuối thấp hơn ($0.1436$ so với $0.1556$) và cho độ chính xác tập Test cao nhất ở mức $93.01\%$.

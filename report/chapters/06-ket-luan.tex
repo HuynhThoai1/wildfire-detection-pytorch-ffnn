@@ -1,0 +1,15 @@
+% !TEX root = ../main.tex
+\chapter{KẾT LUẬN}
+
+\section{Kết quả đạt được}
+Báo cáo đã trình bày quy trình xây dựng và thực nghiệm bài toán phân lớp ảnh nhị phân phát hiện cháy rừng trên tập dữ liệu Wildfire Detection (1,900 ảnh) bằng thư viện PyTorch. Toàn bộ các thành phần trong hệ thống gồm xử lý và tăng cường dữ liệu (3 kỹ thuật), ba hàm kích hoạt kèm đạo hàm (\texttt{Sigmoid}, \texttt{Tanh}, \texttt{ReLU}), ba phương pháp khởi tạo trọng số (\texttt{Random Normal}, \texttt{Xavier}, \texttt{He}), lan truyền xuôi, lan truyền ngược thủ công trên mạng \texttt{BinaryMLP} và năm độ đo đánh giá đều được tự cài đặt từ các phép toán Tensor và ma trận cơ bản.
+
+Trên tập dữ liệu chia phân tầng 70/15/15, khi cố định hàm kích hoạt ReLU qua 30 epoch, khởi tạo chuẩn hóa Xavier và He giúp mất mát Epoch 1 giảm từ $5.0093$ xuống còn $0.4062$ và $0.4103$, đồng thời nâng độ chính xác tập Test từ $82.17\%$ lên $92.66\%$ và $93.01\%$. Khi đối chiếu ba hàm kích hoạt qua 35 epoch, mô hình \texttt{Tanh + Xavier} đạt mất mát kiểm định nhỏ nhất là $0.1355$ tại Epoch 29. Đánh giá độc lập trên 286 ảnh tập Test đạt \texttt{Accuracy} $93.01\%$, \texttt{Precision} $92.41\%$, \texttt{Recall} $93.71\%$, \texttt{F1-Score} $93.06\%$ và \texttt{Specificity} $92.31\%$.
+
+\section{Nhận xét kỹ thuật}
+Khi trải phẳng ảnh màu thành vector $12,288$ chiều, phương sai đầu vào tích lũy lớn khiến cách khởi tạo mặc định $\mathcal{N}(0, 1)$ gây mất ổn định nghiêm trọng trong những epoch đầu. Việc điều chỉnh độ lệch chuẩn theo công thức Xavier hoặc He giải quyết dứt điểm hiện tượng này ngay từ epoch đầu tiên.
+
+Bên cạnh bài toán khởi tạo, việc chuyển ảnh 2D thành vector 1D làm mất đi thông tin lân cận không gian giữa các điểm ảnh. Mạng MLP học chủ yếu dựa trên sự xuất hiện của các dải màu tại từng vùng cố định trên khung ảnh, dẫn đến nhầm lẫn trước cảnh hoàng hôn, lá đỏ hoặc đám cháy nhỏ bị khói che.
+
+\section{Hướng cải tiến}
+Trong ứng dụng cảnh báo sớm, có thể hạ ngưỡng quyết định từ $0.5$ xuống vùng $0.35$--$0.40$ để tăng độ nhạy (\texttt{Recall}), chấp nhận đánh đổi một phần tỷ lệ báo nhầm. Ở khâu biểu diễn dữ liệu, việc trích xuất thêm đặc trưng màu sắc trong không gian HSV hoặc bộ lọc phát hiện cạnh trước khi đưa vào mạng MLP giúp giảm phụ thuộc vào giá trị pixel thô theo tọa độ. Về lâu dài, chuyển sang mạng tích chập 2D (Convolutional Neural Network) sẽ giữ nguyên cấu trúc không gian của ngọn lửa và cột khói mà không cần trải phẳng ảnh ở tầng đầu vào.

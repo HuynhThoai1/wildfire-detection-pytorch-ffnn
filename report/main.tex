@@ -1,0 +1,55 @@
+% !TEX program = xelatex
+% !BIB program = bibtex
+% !TEX root = main.tex
+\RequirePackage{fix-cm}
+% --- CẤU HÌNH CLASS VÀ CỠ CHỮ ---
+\documentclass[a4paper, 12pt]{extreport} 
+
+\input{setup/packages}
+\input{setup/macros}
+
+\begin{document}
+
+% ===================================================
+% PHẦN 1: TRANG BÌA & MỞ ĐẦU (Đánh số La Mã: i, ii...)
+% ===================================================
+\pagenumbering{gobble} % Trang bìa không đánh số trang
+
+% 1. Trang bìa (Không đánh số trang)
+\input{frontmatter/titlepage}
+
+\clearpage
+\pagenumbering{roman} % Bắt đầu đếm số trang kiểu i, ii, iii
+
+
+% 2. Mục lục
+\clearpage  
+\addcontentsline{toc}{chapter}{MỤC LỤC}
+\tableofcontents
+
+
+% ===================================================
+% PHẦN 2: NỘI DUNG CHÍNH (Đánh số Ả Rập: 1, 2, 3...)
+% ===================================================
+\clearpage % Bắt buộc phải có để ngắt trang trước khi reset số
+\pagenumbering{arabic} % Lệnh này tự động reset số trang về 1
+
+% Các chương nội dung
+\input{chapters/01-mo-dau}
+\input{chapters/02-du-lieu-tien-xu-ly}
+\input{chapters/03-mo-hinh-ham-kich-hoat}
+\input{chapters/04-khoi-tao-trong-so}
+\input{chapters/05-danh-gia-thuc-nghiem}
+\input{chapters/06-ket-luan}
+
+% ===================================================
+% PHẦN 3: TÀI LIỆU THAM KHẢO
+% ===================================================
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+\bibliographystyle{IEEEtran}
+\nocite{*}
+\bibliography{references}
+
+\end{document}
